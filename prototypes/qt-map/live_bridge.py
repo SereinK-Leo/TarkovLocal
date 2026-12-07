@@ -73,7 +73,7 @@ class Bridge(QtCore.QObject):
         for service in (self._task_book,self._first_use,self._services,self._team,self._features):service.changed.connect(self.workChanged.emit)
         saved=self.config.get('active_map_package','')
         if isinstance(saved,str) and re.fullmatch(r'[a-f0-9]{64}',saved):
-            try:self.activate_package(ImportedMap(self.package_store/saved,self.task_library))
+            try:self.activate_package(ImportedMap(self.package_store/saved))
             except (OSError,ValueError,KeyError,StopIteration,IndexError,OverflowError) as error:self._package_message='无法恢复地图包：'+str(error)
         self.save()
     @QtCore.Property(QtCore.QObject,constant=True)
@@ -140,7 +140,7 @@ class Bridge(QtCore.QObject):
         self._package_busy=True;self._package_message='正在校验地图包';self.announce_package()
         def run():
             try:
-                package=install_package(path,store,self.task_library);package.preferred_style=style
+                package=install_package(path,store);package.preferred_style=style
                 view=package.view();result=(package,view,package.markers(''));error=''
             except Exception as exc:result,error=None,str(exc)
             if not self._closed:self.packageFinished.emit(result,error)
@@ -186,10 +186,8 @@ class Bridge(QtCore.QObject):
                 self.task_library=library
                 self._task_book.catalog=library
                 if self._package:
-                    self._task_focus=''
-                    self._package.set_task_library(library)
                     self.index_task_progress()
-                    self.refresh_package()
+                    self.rebuild_points()
                 self._task_book.refresh()
         self._task_library_message='任务资料包导入失败：'+error if error else '任务资料包已导入'
         self.workChanged.emit()
@@ -477,8 +475,14 @@ class Bridge(QtCore.QObject):
         detail=self._package.detail(ident,marker)
         mode=self.task_display_mode()
         available=self._task_book.catalog['modes'].get(mode,{})
-        for link in detail.get('taskObjectiveRows', ()):
-            link['canOpen']=link['taskId'] in available and link['objectiveId'] in self._task_book.objectives(link['taskId'],mode)
+        objectives=[]
+        for ref in self._package.points[ident].get('taskObjectives',()):
+            task=available.get(ref['taskId'])
+            goal=task.get('objective_ids',{}).get(ref['objectiveId']) if task else None
+            if goal:
+                objectives.append(dict(ref,label=' · '.join((task['name'],goal['name'])),canOpen=True))
+        detail['taskObjectiveRows']=objectives
+        detail['taskObjectives']=[row['label'] for row in objectives]
         return self._package_photos.detail(ident,detail)
     @QtCore.Slot(str)
     def selectPoint(self,ident):

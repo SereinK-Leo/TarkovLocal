@@ -10,11 +10,11 @@ from zipfile import ZipFile
 
 from app_paths import DEV_ROOT, FROZEN
 from icon_assets import default_icon
-from official_tasks import TASK_CATEGORIES, empty_task_library
+from official_tasks import TASK_CATEGORIES
 
 if not FROZEN:
     sys.path.insert(0, str(DEV_ROOT / "standards/map-data/v0.1"))
-from map_catalog import builtin_maps, official_map_metadata
+from map_catalog import official_map_metadata
 from package_rules import scene_specific, selection_matches, selections
 from validate_package import read_manifest, standard, validate_package
 
@@ -22,7 +22,7 @@ OVERVIEW = "@overview"
 STYLE_NAMES = {"abstract": "抽象图", "satellite": "卫星图"}
 
 
-def install_package(source, store, task_library=None):
+def install_package(source, store):
     """Copy, validate and publish the same archive snapshot into user data."""
     store.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".import-", dir=store) as scratch:
@@ -38,7 +38,7 @@ def install_package(source, store, task_library=None):
         with snapshot.open("rb") as payload:
             published = store / file_digest(payload, "sha256").hexdigest()
         if published.is_dir():
-            return ImportedMap(published, task_library)
+            return ImportedMap(published)
         contents = folder / "contents"
         contents.mkdir()
         with ZipFile(snapshot) as archive:
@@ -50,14 +50,14 @@ def install_package(source, store, task_library=None):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(entry) as reader, target.open("xb") as writer:
                     shutil.copyfileobj(reader, writer)
-        package = ImportedMap(contents, task_library)
+        package = ImportedMap(contents)
         contents.rename(published)
         package.folder = published
         return package
 
 
 class ImportedMap:
-    def __init__(self, folder, task_library=None):
+    def __init__(self, folder):
         self.folder = folder
         self.manifest = read_manifest((folder / "manifest.json").read_bytes())
         self.official_only = self.manifest["schemaVersion"] != "0.1"
@@ -66,10 +66,16 @@ class ImportedMap:
         self.mode_names = built_modes | self.manifest.get("customModes", {})
         self.maps = {row["id"]: official_map_metadata(row) if self.official_only else row
                      for row in self.manifest["maps"]}
-        self._author_points = {row["id"]: row for row in self.manifest["points"]}
+        self.points = {row["id"]: row for row in self.manifest["points"]}
         self.items = self.manifest.get("items", {})
         self.images = {row["id"]: row for row in self.manifest.get("images", [])}
-        self.set_task_library(task_library if task_library is not None else empty_task_library())
+        self.task_points = defaultdict(list)
+        for point in self.points.values():
+            for task_id in dict.fromkeys(ref["taskId"] for ref in point.get("taskObjectives", ())):
+                self.task_points[task_id].append(point)
+        self.photos = defaultdict(list)
+        for row in sorted(self.manifest.get("pointImages", []), key=lambda link: link["order"]):
+            self.photos[row["pointId"]].append(row)
         self.actors = self.manifest.get("actors", {})
         self.rules = self.manifest.get("actorSpawnRules", {})
         self.map = next(iter(self.maps))
@@ -80,43 +86,6 @@ class ImportedMap:
         self.hidden = set()
         self.cross = set()
         self.select_map(self.map)
-
-    def set_task_library(self, library):
-        self.points = {key: {field: value for field, value in row.items() if field != "taskObjectives"}
-                       for key, row in self._author_points.items()
-                       if not self.is_task_category(row.get("type", ""))}
-        self.task_catalog = library
-        self.add_official_task_points()
-        self.task_points = defaultdict(list)
-        for point in self.points.values():
-            for task_id in dict.fromkeys(ref["taskId"] for ref in point.get("taskObjectives", ())):
-                self.task_points[task_id].append(point)
-        self.photos = defaultdict(list)
-        for row in sorted(self.manifest.get("pointImages", []), key=lambda link: link["order"]):
-            ident = row["pointId"]
-            point = self.points.get(ident)
-            if point and (self.map_id(point) == self.map_id(self._author_points[ident]) and
-                          point["position"] == self._author_points[ident]["position"]):
-                self.photos[ident].append(row)
-
-    def add_official_task_points(self):
-        source = {"name": "项目任务资料"}
-        for map_id, meta in self.maps.items():
-            if meta["coordinateSystem"] != f"tarkov:{map_id}" or map_id not in self.task_catalog["points"]:
-                continue
-            labels = builtin_maps()[map_id].get("scenes", {})
-            if labels and "scenes" not in meta:
-                self.maps[map_id] = dict(meta, scenes={key: {"name": value} for key, value in labels.items()})
-            floors = {row["id"] for row in meta.get("floors", [])}
-            for row in self.task_catalog["points"][map_id]:
-                overlay = {key: value for key, value in row.items() if key != "icon"}
-                overlay.update(source=row.get("source", source),
-                               floorIds=[key for key in row.get("floorIds", []) if key in floors])
-                author = self._author_points.get(row["id"], {})
-                if (author.get("icon") and self.map_id(author) == map_id and
-                        author["position"] == row["position"]):
-                    overlay["icon"] = author["icon"]
-                self.points[row["id"]] = overlay
 
     @property
     def title(self):
@@ -425,23 +394,12 @@ class ImportedMap:
         source = point.get("source") or self.manifest.get("source") or {}
         photos = [dict(source=self.url(self.images[rel["imageId"]]["path"]), caption=rel.get("caption", ""))
                   for rel in self.photos.get(ident, [])]
-        objectives = []
-        objective_rows = []
-        for ref in point.get("taskObjectives", ()):
-            task = self.task_catalog["modes"].get(self.mode, {}).get(ref["taskId"], {})
-            goal = task.get("objective_ids", {}).get(ref["objectiveId"])
-            if not goal:
-                continue
-            title = " · ".join((task["name"], goal["name"]))
-            objectives.append(title)
-            objective_rows.append(dict(taskId=ref["taskId"], objectiveId=ref["objectiveId"], label=title))
         return dict(id=ident, name=marker["name"], kind=self.categories.get(marker["kind"], {}).get(
                     "name", marker["kind"] or "未分类"), note=point.get("note", ""), floor=marker["floorName"],
                     height=f"高度 {point['position']['y']:.1f}" if "y" in point["position"] else "",
                     relation="本层" if self.floor != OVERVIEW and not marker["relation"] else (
                         "总览" if self.floor == OVERVIEW else "跨层"),
                     source=source.get("name", self.title), images=photos, probabilities=lines,
-                    taskObjectives=objectives, taskObjectiveRows=objective_rows,
                     items=[dict(id=item, name=self.items[item].get("name", item),
                                 icon=self.url(self.items[item]["icon"]) if "icon" in self.items[item] else "")
                            for item in point.get("candidateItemIds", [])],

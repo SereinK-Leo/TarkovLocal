@@ -1,4 +1,4 @@
-"""Reference and geometry checks for a structurally valid v0.1 manifest."""
+"""Reference and geometry checks for a structurally valid map manifest."""
 
 from collections import Counter, defaultdict
 from fractions import Fraction
@@ -90,7 +90,8 @@ def check_manifest(data, builtin_categories, builtin_modes, report):
             if value not in allowed:
                 report(path, f"找不到或不适用的编号 {value}")
 
-    official_only = data.get("schemaVersion") in ("0.2", "0.3")
+    version = data.get("schemaVersion")
+    official_only = version in ("0.2", "0.3", "0.4")
     map_rows = [official_map_metadata(row) for row in data["maps"]] if official_only else data["maps"]
     maps = index(map_rows, "maps")
     index(data["baseMaps"], "baseMaps")
@@ -173,13 +174,14 @@ def check_manifest(data, builtin_categories, builtin_modes, report):
         candidates = point.get("candidateItemIds", [])
         unknown(f"{path}.candidateItemIds", candidates, items)
         unknown(f"{path}.itemSpawnChances", point.get("itemSpawnChances", {}), candidates)
-        for i, link in enumerate(point.get("taskObjectives", [])):
-            link_path = f"{path}.taskObjectives[{i}]"
-            task = tasks.get(link["taskId"])
-            if task is None:
-                report(link_path, f"找不到任务 {link['taskId']}")
-            elif link["objectiveId"] not in task.get("objectives", {}):
-                report(link_path, f"任务 {link['taskId']} 中找不到目标 {link['objectiveId']}")
+        if version == "0.3":
+            for i, link in enumerate(point.get("taskObjectives", [])):
+                link_path = f"{path}.taskObjectives[{i}]"
+                task = tasks.get(link["taskId"])
+                if task is None:
+                    report(link_path, f"找不到任务 {link['taskId']}")
+                elif link["objectiveId"] not in task.get("objectives", {}):
+                    report(link_path, f"任务 {link['taskId']} 中找不到目标 {link['objectiveId']}")
         link_keys = set()
         for i, link in enumerate(point.get("links", [])):
             target = link["targetPointId"]

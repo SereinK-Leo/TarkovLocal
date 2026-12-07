@@ -138,6 +138,7 @@ standards/map-data/v0.2/README.md
 standards/map-data/v0.2/builtin-maps.json
 standards/map-data/v0.3/README.md
 standards/map-data/v0.3/examples/factory-tasks.zip
+standards/map-data/v0.4/README.md
 standards/task-data/README.md
 tests/fixtures/map-data/v0.1/minimal.zip
 tests/test_map_data_examples.py

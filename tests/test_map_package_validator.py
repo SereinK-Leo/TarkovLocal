@@ -32,6 +32,14 @@ def modified_package(source, target, edit=None, files_edit=None):
             archive.writestr(path, file)
 
 
+def set_external_task_links(data):
+    data["schemaVersion"] = "0.4"
+    del data["tasks"]
+    for point in data["points"]:
+        if point.get("taskObjectives"):
+            point["taskObjectives"] = [{"taskId": "1" * 24, "objectiveId": "2" * 24}]
+
+
 class PackageValidatorTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -86,6 +94,38 @@ class PackageValidatorTest(unittest.TestCase):
             task["objectives"]["f" * 24] = {"name": "复核设备"}
             data["points"][0]["taskObjectives"][0]["objectiveId"] = "f" * 24
         self.assertEqual(self.check_edited(edit, source=FACTORY_TASKS), "")
+
+    def test_v04_task_references_validate_without_a_task_catalog(self):
+        self.assertEqual(self.check_edited(set_external_task_links, source=FACTORY_TASKS), "")
+
+    def test_v04_requires_stable_task_and_objective_ids(self):
+        for field, value in (("taskId", "1" * 23), ("objectiveId", "A" * 24),
+                             ("objectiveId", "2" * 24 + "\n")):
+            with self.subTest(field=field, value=value):
+                def edit(data):
+                    set_external_task_links(data)
+                    data["points"][0]["taskObjectives"][0][field] = value
+                errors = self.check_edited(edit, source=FACTORY_TASKS)
+                self.assertIn(f"taskObjectives[0].{field}", errors)
+
+    def test_v04_rejects_embedded_task_definitions(self):
+        def edit(data):
+            tasks = data["tasks"]
+            set_external_task_links(data)
+            data["tasks"] = tasks
+        self.assertIn("'tasks' was unexpected", self.check_edited(edit, source=FACTORY_TASKS))
+
+    def test_v04_keeps_map_scopes_and_item_rules(self):
+        def edit(data):
+            set_external_task_links(data)
+            data["maps"][0]["scenes"]["non-existent"] = {}
+        self.assertIn("non-existent", self.check_edited(edit, source=FACTORY_TASKS))
+
+        def duplicate_template(data):
+            set_external_task_links(data)
+            for item in data["items"].values():
+                item["gameTemplateId"] = "test-template"
+        self.assertIn("items[tape].gameTemplateId", self.check_edited(duplicate_template, source=FACTORY_TASKS))
 
     def test_legacy_flat_selectors_still_validate(self):
         def edit(data):

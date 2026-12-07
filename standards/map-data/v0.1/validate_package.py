@@ -21,7 +21,7 @@ from package_rules import check_manifest
 
 Issue = namedtuple("Issue", "location message")
 HERE = Path(__file__).resolve().parent
-SCHEMA_VERSIONS = ("0.1", "0.2", "0.3")
+SCHEMA_VERSIONS = ("0.1", "0.2", "0.3", "0.4")
 SVG = "{http://www.w3.org/2000/svg}"
 RASTER_FORMATS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
 CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)""", re.I)
@@ -53,12 +53,12 @@ def standard(version="0.1"):
                                       if scenes else {"maxProperties": 0}}}}
             for key, scenes in scene_ids.items()
         ]
-    if version == "0.3":
-        add_element_schema(schema)
+    if version in ("0.3", "0.4"):
+        add_element_schema(schema, external_tasks=version == "0.4")
     return schema, categories, modes
 
 
-def add_element_schema(schema):
+def add_element_schema(schema, external_tasks):
     def record(properties, required=()):
         return {"type": "object", "additionalProperties": False,
                 "properties": properties, "required": list(required)}
@@ -68,25 +68,29 @@ def add_element_schema(schema):
                 "additionalProperties": entry}
 
     identifier = {"$ref": "#/$defs/id"}
-    name = {"$ref": "#/$defs/nonblankText"}
-    objective = record({
-        "name": name,
-        "kind": identifier,
-        "itemIds": {"$ref": "#/$defs/idList", "minItems": 1},
-        "itemCount": {"type": "integer", "minimum": 1},
-        "foundInRaid": {"type": "boolean"},
-    }, ("name",))
-    objective["dependentRequired"] = {"itemCount": ["itemIds"], "foundInRaid": ["itemIds"]}
     properties = schema["properties"]
     properties["items"]["additionalProperties"]["properties"]["gameTemplateId"] = identifier
-    properties["tasks"] = catalog(record({
-        "name": name,
-        "objectives": catalog(objective),
-        "source": {"$ref": "#/$defs/source"},
-    }, ("name",)))
+    if external_tasks:
+        reference_id = {"type": "string", "minLength": 24, "maxLength": 24, "not": {"pattern": "[^0-9a-f]"}}
+    else:
+        reference_id = identifier
+        name = {"$ref": "#/$defs/nonblankText"}
+        objective = record({
+            "name": name,
+            "kind": identifier,
+            "itemIds": {"$ref": "#/$defs/idList", "minItems": 1},
+            "itemCount": {"type": "integer", "minimum": 1},
+            "foundInRaid": {"type": "boolean"},
+        }, ("name",))
+        objective["dependentRequired"] = {"itemCount": ["itemIds"], "foundInRaid": ["itemIds"]}
+        properties["tasks"] = catalog(record({
+            "name": name,
+            "objectives": catalog(objective),
+            "source": {"$ref": "#/$defs/source"},
+        }, ("name",)))
     schema["$defs"]["point"]["properties"]["taskObjectives"] = {
         "type": "array", "uniqueItems": True,
-        "items": record({"taskId": identifier, "objectiveId": identifier}, ("taskId", "objectiveId")),
+        "items": record({"taskId": reference_id, "objectiveId": reference_id}, ("taskId", "objectiveId")),
     }
 
 

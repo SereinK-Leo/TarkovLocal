@@ -2,7 +2,7 @@
 import os,sys
 from pathlib import Path
 
-VERSION='1.0.0'
+VERSION='1.1.0'
 FROZEN=bool(getattr(sys,'frozen',False))
 DEV_ROOT=Path(__file__).resolve().parents[2]
 BUNDLE=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))

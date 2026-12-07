@@ -7,6 +7,7 @@ from pathlib import Path
 
 TASK_MODES = ("pve", "pvp", "season")
 MODE_NAMES = {"pve": "PVE", "pvp": "PVP", "season": "赛季服"}
+LIBRARY_SCHEMA = 2
 ID = re.compile(r"^[a-f0-9]{24}$")
 REQUIREMENT_STATES = {"active", "complete", "failed"}
 
@@ -25,7 +26,7 @@ def valid_id(value):
 
 def validate_catalog(catalog):
     modes = catalog.get("modes")
-    if catalog.get("schema") != 1 or not isinstance(modes, dict) or set(modes) != set(TASK_MODES):
+    if catalog.get("schema") != LIBRARY_SCHEMA or not isinstance(modes, dict) or set(modes) != set(TASK_MODES):
         raise ValueError("任务资料格式错误")
     for tasks in modes.values():
         if not isinstance(tasks, dict) or len(tasks) > 5000:
