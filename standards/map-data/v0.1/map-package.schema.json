@@ -1,0 +1,422 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TarkovLocal 地图数据包 v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "datasetId", "maps", "baseMaps", "points"],
+  "properties": {
+    "schemaVersion": { "const": "0.1", "description": "读取端据此选择本清单采用的格式规则。" },
+    "datasetId": { "$ref": "#/$defs/id" },
+    "dataVersion": { "$ref": "#/$defs/nonemptyText", "description": "作者标记本次发布的资料版本，独立于格式版本。" },
+    "title": { "$ref": "#/$defs/nonemptyText" },
+    "source": { "$ref": "#/$defs/source" },
+    "maps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/map" }
+    },
+    "baseMaps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/baseMap" }
+    },
+    "points": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/point" }
+    },
+    "items": {
+      "type": "object",
+      "description": "本资料集的可选物品目录。键是稳定的物品编号，可由多个点位共用。",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": { "$ref": "#/$defs/nonblankText" },
+          "icon": { "$ref": "#/$defs/iconPath" }
+        }
+      }
+    },
+    "actors": {
+      "type": "object",
+      "description": "可选的包内角色目录，同一角色编号可供多条刷新规则使用。",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": { "$ref": "#/$defs/nonblankText" },
+          "type": { "$ref": "#/$defs/id" },
+          "icon": { "$ref": "#/$defs/iconPath" }
+        }
+      }
+    },
+    "actorSpawnRules": {
+      "type": "object",
+      "description": "可选的角色刷新规则，键是规则编号。点位通过 actorSpawns 引用。",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/actorSpawnRule" }
+    },
+    "customModes": {
+      "type": "object",
+      "description": "本资料集自定义的游戏模式。键是稳定模式编号，内置模式可直接引用。",
+      "propertyNames": {
+        "$ref": "#/$defs/id",
+        "not": { "$ref": "#/$defs/builtinModeId" }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": { "name": { "$ref": "#/$defs/nonblankText" } }
+      }
+    },
+    "customCategories": {
+      "type": "object",
+      "description": "本资料集自定义的类别。键是稳定类别编号，父级可引用本包声明或内置目录。省略时仍可直接使用内置类别。",
+      "propertyNames": {
+        "$ref": "#/$defs/id",
+        "not": { "$ref": "#/$defs/builtinCategoryId" }
+      },
+      "additionalProperties": { "$ref": "#/$defs/category" }
+    },
+    "categoryIcons": {
+      "type": "object",
+      "description": "本包的类别图标。键为类别编号，包括仅用于侧栏分组的父类别。值为包内图标路径。",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/iconPath" }
+    },
+    "images": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/image" }
+    },
+    "pointImages": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/pointImage" }
+    }
+  },
+  "if": {
+    "properties": { "maps": { "minItems": 2 } }
+  },
+  "then": {
+    "properties": { "points": { "items": { "required": ["mapId"] } } }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]",
+      "not": { "pattern": "[^A-Za-z0-9._:-]" }
+    },
+    "builtinModeId": {
+      "description": "v0.1 内置模式编号，显示名称见同目录的 builtin-modes.json。",
+      "enum": ["pvp", "pve", "season"]
+    },
+    "builtinCategoryId": {
+      "description": "v0.1 基础目录中的保留编号，名称和父级见同目录的 builtin-categories.json。",
+      "enum": ["landmark", "entrance", "spawn", "spawn.pmc", "spawn.ai_pmc", "extract", "extract.pmc", "extract.scav", "extract.shared"]
+    },
+    "category": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "pattern": "\\S", "description": "在侧栏和类别筛选中向玩家显示的名称。" },
+        "parentId": { "$ref": "#/$defs/id", "description": "父类别编号。省略表示顶层，自定义父级需在同一资料集中声明。" }
+      }
+    },
+    "idList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" }
+    },
+    "nonemptyText": { "type": "string", "minLength": 1 },
+    "nonblankText": { "type": "string", "pattern": "\\S" },
+    "probability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value"],
+      "properties": {
+        "value": { "type": "number", "minimum": 0, "maximum": 1 },
+        "estimated": { "type": "boolean" }
+      }
+    },
+    "actorSpawnRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mapId", "actorId"],
+      "dependentSchemas": { "appliesTo": { "properties": { "modeIds": false, "sceneIds": false } } },
+      "properties": {
+        "mapId": { "$ref": "#/$defs/id" },
+        "actorId": { "$ref": "#/$defs/id" },
+        "modeIds": { "$ref": "#/$defs/idList" },
+        "sceneIds": { "$ref": "#/$defs/idList" },
+        "appliesTo": { "$ref": "#/$defs/appliesTo" },
+        "condition": { "$ref": "#/$defs/nonblankText", "description": "数据来源额外限定的活动或游戏内触发条件。" },
+        "appearanceChance": { "$ref": "#/$defs/probability" },
+        "regions": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "$ref": "#/$defs/nonblankText" },
+              "chanceGivenSpawn": { "$ref": "#/$defs/probability" }
+            }
+          }
+        }
+      }
+    },
+    "appliesTo": {
+      "description": "任一条目匹配即适用。条目内给出的模式和场景须同时匹配。",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "modeId": { "$ref": "#/$defs/id" },
+          "sceneId": { "$ref": "#/$defs/id" }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/nonemptyText" },
+        "url": { "type": "string", "minLength": 1, "format": "uri" },
+        "license": { "$ref": "#/$defs/nonemptyText" },
+        "attribution": { "$ref": "#/$defs/nonemptyText" }
+      }
+    },
+    "assetPath": {
+      "description": "相对于包根目录的文件路径，使用正斜杠。各路径段须可在 Windows 上作为文件名使用。",
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "anyOf": [
+          { "pattern": "[\\\\<>:\"|?*\\u0000-\\u001F\\u007F]" },
+          { "pattern": "^/|//|/$" },
+          { "pattern": "[. ](?:/|$)" },
+          { "pattern": "(?:^|/)(?:[Cc][Oo][Nn](?:[Ii][Nn]\\$|[Oo][Uu][Tt]\\$)?|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9¹²³]|[Ll][Pp][Tt][1-9¹²³])[ ]*(?:[./]|$)" }
+        ]
+      }
+    },
+    "iconPath": {
+      "$ref": "#/$defs/assetPath",
+      "description": "可离线读取的包内 SVG 或 PNG 图标路径。",
+      "pattern": "(?:^|/)\\.*[^./][^/]*\\.(?:[Ss][Vv][Gg]|[Pp][Nn][Gg])$"
+    },
+    "floor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "order"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/nonemptyText" },
+        "order": { "type": "integer" },
+        "heightRange": {
+          "description": "用于自动归层的可选高度区间，依次为含下界和不含上界，单位为米。",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "number" }
+        }
+      }
+    },
+    "map": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "coordinateSystem"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/nonemptyText" },
+        "coordinateSystem": {
+          "$ref": "#/$defs/id",
+          "description": "游戏世界坐标系的稳定标识。x、z 为水平坐标，y 为高度，单位均为米。"
+        },
+        "modeIds": { "$ref": "#/$defs/idList" },
+        "scenes": {
+          "type": "object",
+          "description": "作者在本地图内声明的场景，键为本地图的场景编号。",
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "$ref": "#/$defs/nonblankText" },
+              "modeIds": { "$ref": "#/$defs/idList" }
+            }
+          }
+        },
+        "floors": { "type": "array", "items": { "$ref": "#/$defs/floor" } },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "viewport": {
+      "description": "底图绘图坐标范围，依次为 minU、minV、width、height。",
+      "type": "array",
+      "minItems": 4,
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number", "exclusiveMinimum": 0 },
+        { "type": "number", "exclusiveMinimum": 0 }
+      ],
+      "items": false
+    },
+    "transform": {
+      "description": "作者提供的底图校准参数，读取端据此绘制点位、轮廓和玩家位置。六项依次为 a、b、c、d、e、f，u = a*x + b*z + c，v = d*x + e*z + f。",
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": { "type": "number" }
+    },
+    "baseMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "dependentSchemas": { "appliesTo": { "properties": { "modeIds": false, "sceneIds": false } } },
+      "required": ["id", "mapId", "path", "viewport", "transform"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "mapId": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/nonemptyText" },
+        "style": { "enum": ["abstract", "satellite"] },
+        "floorIds": { "$ref": "#/$defs/idList" },
+        "modeIds": { "$ref": "#/$defs/idList" },
+        "sceneIds": { "$ref": "#/$defs/idList" },
+        "appliesTo": { "$ref": "#/$defs/appliesTo" },
+        "path": {
+          "$ref": "#/$defs/assetPath",
+          "pattern": "(?:^|/)\\.*[^./][^/]*\\.(?:[Ss][Vv][Gg]|[Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg]|[Ww][Ee][Bb][Pp])$"
+        },
+        "viewport": { "$ref": "#/$defs/viewport" },
+        "transform": { "$ref": "#/$defs/transform" },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "z"],
+      "properties": {
+        "x": { "type": "number" },
+        "z": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "dependentSchemas": { "appliesTo": { "properties": { "modeIds": false, "sceneIds": false } } },
+      "required": ["id", "position"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "mapId": { "$ref": "#/$defs/id" },
+        "position": { "$ref": "#/$defs/position" },
+        "name": { "$ref": "#/$defs/nonemptyText" },
+        "type": { "$ref": "#/$defs/id" },
+        "candidateItemIds": {
+          "$ref": "#/$defs/idList",
+          "description": "该点位可能出现的物品。省略或空列表表示未列出具体物品。包内引用校验逐一检查编号是否已在 items 中声明。筛选时同一点位命中多件物品只计一次。"
+        },
+        "appearanceChance": {
+          "$ref": "#/$defs/probability",
+          "description": "这个点位所代表的对象在一场适用对局中于此处出现的概率。"
+        },
+        "itemSpawnChances": {
+          "type": "object",
+          "description": "各候选物品在此点位的刷率，键须已列在 candidateItemIds 中。",
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["chance"],
+            "properties": {
+              "chance": { "$ref": "#/$defs/probability" },
+              "givenPointAppears": { "type": "boolean" }
+            }
+          }
+        },
+        "actorSpawns": {
+          "type": "object",
+          "description": "键是本地图的角色刷新规则编号，值可指定该规则中的区域标签编号。",
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": { "regionId": { "$ref": "#/$defs/id" } }
+          }
+        },
+        "links": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "从当前点位指向本包、同一地图其他点位的可选关联。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "targetPointId"],
+            "properties": {
+              "kind": { "enum": ["related", "requires"] },
+              "targetPointId": { "$ref": "#/$defs/id" },
+              "label": { "$ref": "#/$defs/nonblankText" }
+            }
+          }
+        },
+        "icon": {
+          "$ref": "#/$defs/iconPath",
+          "description": "仅为这个点位指定的图标。省略时使用类别图标。"
+        },
+        "floorIds": { "$ref": "#/$defs/idList" },
+        "sceneIds": { "$ref": "#/$defs/idList" },
+        "modeIds": { "$ref": "#/$defs/idList" },
+        "appliesTo": { "$ref": "#/$defs/appliesTo" },
+        "outline": {
+          "type": "array",
+          "minItems": 3,
+          "items": { "$ref": "#/$defs/position" }
+        },
+        "note": { "type": "string" },
+        "source": { "$ref": "#/$defs/source" },
+        "details": {
+          "description": "按点位类型扩展的结构化数据。spawnChance 若有值，使用 0 到 1 的概率。",
+          "type": "object",
+          "properties": {
+            "spawnChance": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "additionalProperties": true
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "path": {
+          "$ref": "#/$defs/assetPath",
+          "pattern": "(?:^|/)\\.*[^./][^/]*\\.(?:[Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg]|[Ww][Ee][Bb][Pp])$"
+        },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "pointImage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pointId", "imageId", "order"],
+      "properties": {
+        "pointId": { "$ref": "#/$defs/id" },
+        "imageId": { "$ref": "#/$defs/id" },
+        "order": { "type": "integer", "minimum": 0 },
+        "caption": { "type": "string" }
+      }
+    }
+  }
+}

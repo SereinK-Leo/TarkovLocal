@@ -1,0 +1,4 @@
+# 跨平台检出时保留原始字节。
+* -text
+*.png binary
+*.ico binary

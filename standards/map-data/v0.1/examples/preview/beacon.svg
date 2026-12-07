@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <title>Quay beacon</title>
+  <path d="M16 2l7 5v3h-2v6l3 10h2v4H6v-4h2l3-10v-6H9V7z" fill="#fff" stroke="#25353c" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M10 8l6-4 6 4z" fill="#bd412f"/>
+  <path d="M13 10h6v5h-6z" fill="#f4bd45"/>
+  <path d="M10 15h12v2H10zM8 26h16v2H8z" fill="#25353c"/>
+  <path d="M12 19h8.5l1 4H11z" fill="#bd412f"/>
+</svg>

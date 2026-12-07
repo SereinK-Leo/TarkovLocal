@@ -1,0 +1,11 @@
+{
+  "landmark": { "name": "地标" },
+  "entrance": { "name": "入口" },
+  "spawn": { "name": "出生点" },
+  "spawn.pmc": { "name": "PMC 玩家", "parentId": "spawn" },
+  "spawn.ai_pmc": { "name": "AI PMC", "parentId": "spawn" },
+  "extract": { "name": "撤离点" },
+  "extract.pmc": { "name": "PMC", "parentId": "extract" },
+  "extract.scav": { "name": "Scav", "parentId": "extract" },
+  "extract.shared": { "name": "共享", "parentId": "extract" }
+}

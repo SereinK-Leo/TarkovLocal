@@ -1,0 +1,5 @@
+{
+  "pvp": { "name": "PVP" },
+  "pve": { "name": "PVE" },
+  "season": { "name": "赛季服" }
+}

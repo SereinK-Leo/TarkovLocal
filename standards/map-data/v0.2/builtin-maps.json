@@ -1,0 +1,23 @@
+{
+  "customs": {"name": "海关", "logIds": {"bigmap": null, "customs": null}},
+  "factory": {
+    "name": "工厂",
+    "scenes": {"day": "白天", "night": "夜间"},
+    "logIds": {"factory": null, "factory4_day": "day", "factory_day": "day", "factory4_night": "night", "factory_night": "night"}
+  },
+  "ground-zero": {
+    "name": "中心区",
+    "scenes": {"standard": "普通", "21-plus": "21 级及以上"},
+    "logIds": {"sandbox_start": null, "sandbox": "standard", "sandbox_high": "21-plus"}
+  },
+  "woods": {"name": "森林", "logIds": {"woods": null}},
+  "shoreline": {"name": "海岸线", "logIds": {"shoreline": null}},
+  "interchange": {"name": "立交桥", "logIds": {"interchange": null, "shopping_mall": null}},
+  "reserve": {"name": "储备站", "logIds": {"rezervbase": null, "rezerv_base": null}},
+  "lighthouse": {"name": "灯塔", "logIds": {"lighthouse": null}},
+  "streets-of-tarkov": {"name": "塔科夫街区", "logIds": {"tarkovstreets": null, "city": null}},
+  "the-lab": {"name": "实验室", "logIds": {"laboratory": null}},
+  "the-labyrinth": {"name": "迷宫", "logIds": {"labyrinth": null}},
+  "terminal": {"name": "码头", "logIds": {"terminal": null}},
+  "icebreaker": {"name": "破冰船", "logIds": {"icebreaker": null}}
+}
